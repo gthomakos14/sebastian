@@ -1,0 +1,15 @@
+# Copy this file to sebastian.toml and set your username. sebastian.toml is not committed.
+
+player = "your-lichess-username"
+
+# Relative paths start from the folder this file is in.
+database = "data/sebastian.db"
+
+# Trends cover this many months. Older games are kept.
+window_months = 6
+
+[engine]
+path = "engines/stockfish"  # or just "stockfish" to use the one on your PATH
+nodes = 1_000_000           # per position; changing this evaluates every game again
+lines = 3
+workers = 0                 # Stockfish processes; 0 uses half the logical CPUs

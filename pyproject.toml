@@ -1,0 +1,26 @@
+[project]
+name = "sebastian"
+version = "0.1.0"
+description = "Explains recurring mistakes in one player's Lichess games"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "berserk>=0.14,<0.15",
+    "chess>=2.1,<3",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+sebastian = "sebastian.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
