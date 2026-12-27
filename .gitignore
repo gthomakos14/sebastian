@@ -13,3 +13,6 @@ wheels/
 sebastian.toml
 data/
 engines/
+
+# Secrets
+.env
