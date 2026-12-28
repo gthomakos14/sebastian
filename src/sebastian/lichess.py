@@ -42,7 +42,7 @@ def _explain(error: berserk.exceptions.ResponseError, username: str, token: str 
         case 404 if token is None:
             return (
                 f"Lichess would not export games for {username!r} without a token. "
-                "Set LICHESS_TOKEN to a personal token with no scopes."
+                "Set LICHESS_TOKEN in .env, next to sebastian.toml, to a personal token with no scopes."
             )
         case 404:
             return f"Lichess has no games to export for {username!r}. Check the player setting."

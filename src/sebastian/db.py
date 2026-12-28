@@ -3,10 +3,10 @@
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
-
+# One script per schema version. Never edit one that has been released: add another.
 # Times are Unix milliseconds (UTC), as Lichess sends them.
-SCHEMA = """
+MIGRATIONS = [
+    """
 CREATE TABLE players (
     id             TEXT PRIMARY KEY,  -- lower-case Lichess ID
     name           TEXT NOT NULL,
@@ -78,7 +78,48 @@ CREATE TABLE evaluation_lines (
     PRIMARY KEY (evaluation_id, rank),
     CHECK ((cp IS NULL) <> (mate IS NULL))
 ) STRICT, WITHOUT ROWID;
-"""
+""",
+    """
+-- Games already searched for mistakes, and what the result was based on.
+CREATE TABLE analyses (
+    player_id TEXT NOT NULL,
+    game_id   TEXT NOT NULL,
+    engine    TEXT NOT NULL,
+    nodes     INTEGER NOT NULL,
+    lines     INTEGER NOT NULL,
+    rules     TEXT NOT NULL,
+    PRIMARY KEY (player_id, game_id),
+    FOREIGN KEY (player_id, game_id) REFERENCES games (player_id, id)
+) STRICT, WITHOUT ROWID;
+
+-- Moves by either side that cost at least 5 points of winning chances.
+CREATE TABLE mistakes (
+    player_id  TEXT NOT NULL,
+    game_id    TEXT NOT NULL,
+    ply        INTEGER NOT NULL,       -- the position the move was played from
+    by_player  INTEGER NOT NULL,       -- 0 when the opponent made it
+    severity   TEXT NOT NULL,          -- 'inaccuracy', 'mistake' or 'blunder'
+    win_before REAL NOT NULL,          -- winning chances of the side that moved, in percent
+    win_after  REAL NOT NULL,
+    PRIMARY KEY (player_id, game_id, ply),
+    FOREIGN KEY (player_id, game_id, ply) REFERENCES positions (player_id, game_id, ply)
+) STRICT, WITHOUT ROWID;
+
+-- What kind of mistake it was. A move can have several types, or none.
+CREATE TABLE mistake_types (
+    player_id TEXT NOT NULL,
+    game_id   TEXT NOT NULL,
+    ply       INTEGER NOT NULL,
+    type      TEXT NOT NULL,           -- see mistakes.py
+    points    INTEGER,                 -- material: negative if lost, positive if it could have been won
+    piece     TEXT,                    -- the piece taken, or the pawn that promoted
+    square    TEXT,
+    moves     INTEGER,                 -- moves until the material or the mate
+    PRIMARY KEY (player_id, game_id, ply, type),
+    FOREIGN KEY (player_id, game_id, ply) REFERENCES mistakes (player_id, game_id, ply)
+) STRICT, WITHOUT ROWID;
+""",
+]
 
 
 def connect(path: Path, window_months: int) -> sqlite3.Connection:
@@ -90,11 +131,11 @@ def connect(path: Path, window_months: int) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
 
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version == 0:
-        conn.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
-    elif version != SCHEMA_VERSION:
+    if version > len(MIGRATIONS):
         conn.close()
-        raise RuntimeError(f"{path} uses schema version {version}; this program expects {SCHEMA_VERSION}")
+        raise RuntimeError(f"{path} uses schema version {version}; this program only knows up to {len(MIGRATIONS)}")
+    for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+        conn.executescript(f"BEGIN; {script} PRAGMA user_version = {number}; COMMIT;")
 
     _build_recent_games(conn, window_months)
     return conn

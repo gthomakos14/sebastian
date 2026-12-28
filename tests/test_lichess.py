@@ -65,7 +65,7 @@ def test_no_token_sends_no_authorization(server):
     ("status", "token", "message"),
     [
         (401, "bad", "LICHESS_TOKEN"),
-        (404, None, "LICHESS_TOKEN"),
+        (404, None, r"LICHESS_TOKEN in \.env"),
         (404, "lip_x", "Sebastian"),
         (429, "lip_x", "minute"),
         (500, "lip_x", "500"),

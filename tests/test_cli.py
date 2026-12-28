@@ -3,6 +3,7 @@ import json
 import pytest
 
 from sebastian import cli
+from sebastian.db import connect
 from sebastian.lichess import LichessError
 
 
@@ -91,3 +92,11 @@ def test_an_interrupted_sync_says_the_work_is_saved(config, monkeypatch, capsys)
 
     assert code == 130
     assert "sync again" in result["error"]
+
+
+def test_sync_detects_mistakes_in_the_games_it_evaluated(config, lichess, capsys):
+    run(capsys, "sync")
+
+    conn = connect(config.parent / "data" / "sebastian.db", window_months=6)
+    assert [row["type"] for row in conn.execute("SELECT type FROM mistake_types")] == ["allowed_mate"]
+    conn.close()

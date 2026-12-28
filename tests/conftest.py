@@ -34,6 +34,13 @@ def ms(*args):
     return int(datetime(*args, tzinfo=UTC).timestamp() * 1000)
 
 
+@pytest.fixture(autouse=True)
+def no_real_settings(tmp_path, monkeypatch):
+    """Keep the tests away from the real sebastian.toml and .env."""
+    monkeypatch.setenv("SEBASTIAN_CONFIG", str(tmp_path / "sebastian.toml"))
+    monkeypatch.delenv("LICHESS_TOKEN", raising=False)
+
+
 @pytest.fixture
 def make_game():
     def make(**overrides):

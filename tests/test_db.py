@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from sebastian.db import connect
+from sebastian.db import MIGRATIONS, connect
 
 
 def add_game(conn, game_id, age):
@@ -60,3 +60,18 @@ def test_a_database_from_a_newer_version_is_refused(conn, db_path):
 
     with pytest.raises(RuntimeError, match="99"):
         connect(db_path, window_months=6)
+
+
+def test_a_version_1_database_is_upgraded_and_keeps_its_data(db_path):
+    old = sqlite3.connect(db_path)
+    old.executescript(MIGRATIONS[0] + "PRAGMA user_version = 1;")
+    old.execute("INSERT INTO players (id, name) VALUES ('p', 'P')")
+    add_game(old, "kept", "-1 day")
+    old.commit()
+    old.close()
+
+    upgraded = connect(db_path, window_months=6)
+
+    assert recent(upgraded) == ["kept"]
+    assert upgraded.execute("SELECT count(*) FROM mistakes").fetchone()[0] == 0
+    upgraded.close()

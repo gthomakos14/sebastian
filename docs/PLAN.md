@@ -17,7 +17,7 @@ The work runs in four phases, with the AI tested in the terminal before any fron
 
 | Phase | Builds | Done when |
 | --- | --- | --- |
-| 1. Backend | Game data on disk; CLI with Stockfish evaluations, best lines and a first set of extracted facts | `eval`, `whatif`, `patterns` and `verify` return the expected results for a small hand-checked set of games, and syncing keeps the 6-month window current |
+| 1. Backend | Game data on disk; CLI with Stockfish evaluations, best lines and a first set of extracted facts | `eval`, `whatif`, `patterns` and `verify` return the expected results for a set of positions with known answers, and syncing keeps the 6-month window current |
 | 2. AI in the terminal | A skill file that lets an agent answer questions about specific moves and trends across games | Move explanations pass `verify`, and trend claims match `patterns` output |
 | 3. Frontend | A UI similar to the Lichess analysis board | Any stored game can be stepped through with its evaluations and best lines |
 | 4. AI in the frontend | Questions asked from the board, plus the goals of openings and endgames | Answers are checked before display, and opening and endgame answers name their source |
@@ -26,8 +26,8 @@ The work runs in four phases, with the AI tested in the terminal before any fron
 
 1. **Fetch and store:** `sync` pulls the last 6 months into SQLite, clock times included.
 2. **Evaluate:** run Stockfish on about 10 games first to get real timing, then adjust the node count if needed.
-3. **Hand-check:** go through a few of those games and write down the mistakes the tool should find, before writing any detection rules.
-4. **Detect mistakes:** add the four mistake types and compare the results with the hand-checked list.
+3. **Define the rules:** write down exactly what counts as each mistake type, and build test positions with known answers.
+4. **Detect mistakes:** add the four mistake types and check them against the test positions.
 5. **Finish the CLI:** add `eval`, `whatif`, `patterns` and `verify` on top.
 
 ### Phase 4 sources
@@ -57,7 +57,7 @@ Stockfish decides what is true about a position; the AI model only explains it.
 | Game types | Rated and casual games in standard chess and Chess960; any other variant is stored but not analyzed | Only standard chess is played today, but regular Stockfish cannot evaluate most variants |
 | Mistake measure | Drop in winning chances: 5, 10 or 15 percentage points for an inaccuracy, mistake or blunder, using the [Lichess formula](https://lichess.org/page/accuracy) | Centipawn loss overstates errors in positions already won or lost |
 | First mistake types | Hung pieces, missed wins of material, allowed forced mates, thrown-away winning positions | Simple to compute; time-trouble errors may come later |
-| Hung piece or missed win of material | A net swing of at least 2 points at the end of the engine's best line (pawn 1, knight or bishop 3, rook 5, queen 9) | Catches a lost piece or a rook for a bishop; ignores single pawns and even trades |
+| Hung piece or missed win of material | A net swing of at least 2 points (pawn 1, knight or bishop 3, rook 5, queen 9) that happens within 3 moves, adjustable in config, and still holds at the end of the engine's best line. A line that stops during a series of captures counts material from before the series. Slower swings are recorded separately as material lost later, and forced mates get only the mate type | Catches a lost piece or a rook for a bishop; ignores single pawns, even trades and losses too far ahead to call a hung piece |
 | Thrown-away win | A winning chance of at least 75% that falls to 50% or lower | 75% is an advantage of about three pawns |
 | Trend baseline | Opponents in the same games | Similar ratings, and their moves are evaluated anyway |
 | Search depth | 1M nodes per position with the top 3 lines, adjustable in config | A fixed node count with one thread per worker is repeatable |
@@ -112,7 +112,7 @@ All chess logic lives in the CLI, so changing agents never touches the core.
 
 ## Access and credentials
 
-A personal Lichess token is enough for single-user use. Game export works without one, only slower, but the opening explorer has required one since 2026.
+A personal Lichess token is enough for single-user use. Exporting a player's games needs one: as of 2026-12-27, Lichess returns 404 for anonymous requests, although its spec still lists a rate for them. The opening explorer has required one since 2026.
 
 | Export request | Games per second |
 | --- | --- |

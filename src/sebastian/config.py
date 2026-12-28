@@ -5,6 +5,8 @@ import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 DEFAULT_CONFIG = Path("sebastian.toml")
 
 
@@ -30,11 +32,16 @@ class Config:
     player: str
     database: Path = Path("data/sebastian.db")
     window_months: int = 6
+    material_moves: int = 3
     engine: EngineConfig = EngineConfig()
 
 
+def _config_path() -> Path:
+    return Path(os.environ.get("SEBASTIAN_CONFIG") or DEFAULT_CONFIG).absolute()
+
+
 def load_config(path: Path | None = None) -> Config:
-    path = Path(path or os.environ.get("SEBASTIAN_CONFIG") or DEFAULT_CONFIG).absolute()
+    path = path or _config_path()
     try:
         data = tomllib.loads(path.read_text())
     except FileNotFoundError:
@@ -48,7 +55,7 @@ def load_config(path: Path | None = None) -> Config:
     engine = data.pop("engine", {})
     if not isinstance(engine, dict):
         raise ConfigError("engine must be a [engine] section")
-    _check(data, Config, {"player": str, "database": str, "window_months": int})
+    _check(data, Config, {"player": str, "database": str, "window_months": int, "material_moves": int})
     _check(engine, EngineConfig, {"path": str, "nodes": int, "lines": int, "workers": int})
     if not data.get("player"):
         raise ConfigError(f"player is not set in {path}: it is your Lichess username")
@@ -72,5 +79,9 @@ def _check(values: dict, cls: type, types: dict[str, type]) -> None:
 
 
 def get_token() -> str | None:
-    """The only place the token is read, so its source can change later."""
-    return os.environ.get("LICHESS_TOKEN", "").strip() or None
+    """The only place the token is read, so its source can change later.
+
+    An environment variable wins over the .env file next to sebastian.toml.
+    """
+    token = os.environ.get("LICHESS_TOKEN") or dotenv_values(_config_path().parent / ".env").get("LICHESS_TOKEN")
+    return (token or "").strip() or None

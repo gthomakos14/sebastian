@@ -14,6 +14,7 @@ def test_only_the_player_is_required(tmp_path):
 
     assert config.player == "SomeOne"
     assert config.window_months == 6
+    assert config.material_moves == 3
     assert config.engine.nodes == 1_000_000
     assert config.engine.lines == 3
     assert config.engine.workers >= 1
@@ -69,8 +70,23 @@ def test_token_comes_from_the_environment(monkeypatch):
     assert get_token() == "lip_abc"
 
 
-def test_missing_or_blank_token_is_none(monkeypatch):
-    monkeypatch.delenv("LICHESS_TOKEN", raising=False)
+@pytest.mark.parametrize("line", ["LICHESS_TOKEN=lip_file", 'export LICHESS_TOKEN="lip_file"  # mine'])
+def test_token_can_come_from_a_dotenv_file_next_to_the_config(tmp_path, line):
+    (tmp_path / ".env").write_text(f"OTHER=1\n{line}\n")
+
+    assert get_token() == "lip_file"
+
+
+def test_the_environment_wins_over_the_dotenv_file(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("LICHESS_TOKEN=lip_file\n")
+    monkeypatch.setenv("LICHESS_TOKEN", "lip_shell")
+
+    assert get_token() == "lip_shell"
+
+
+def test_missing_or_blank_token_is_none(tmp_path, monkeypatch):
+    assert get_token() is None
+    (tmp_path / ".env").write_text("LICHESS_TOKEN=\n")
     assert get_token() is None
     monkeypatch.setenv("LICHESS_TOKEN", "")
     assert get_token() is None

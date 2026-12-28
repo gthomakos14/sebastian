@@ -8,6 +8,10 @@ database = "data/sebastian.db"
 # Trends cover this many months. Older games are kept.
 window_months = 6
 
+# A hung piece or missed win counts only if the material changes hands within this many moves.
+# Slower losses are recorded separately. Changing this re-checks stored games without re-evaluating them.
+material_moves = 3
+
 [engine]
 path = "engines/stockfish"  # or just "stockfish" to use the one on your PATH
 nodes = 1_000_000           # per position; changing this evaluates every game again

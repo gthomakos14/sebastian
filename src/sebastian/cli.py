@@ -8,6 +8,7 @@ from contextlib import closing
 
 from sebastian.config import Config, ConfigError, get_token, load_config
 from sebastian.db import connect
+from sebastian.detect import detect_mistakes
 from sebastian.engine import EngineError
 from sebastian.evaluate import evaluate_games
 from sebastian.ingest import fetch_games
@@ -56,6 +57,7 @@ def sync(config: Config, max_games: int | None) -> dict:
 
         started = time.monotonic()
         evaluated = evaluate_games(conn, config.player.lower(), config.engine, max_games, _Progress())
+        detect_mistakes(conn, config.player.lower(), evaluated["engine"], config.engine, config.material_moves)
         evaluate_seconds = time.monotonic() - started
 
     return {
